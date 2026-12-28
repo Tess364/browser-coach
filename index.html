@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session History</title>
+</head>
+<body>
+  <main>
+    <h1>Daily Goal Coach</h1>
+
+    <form id="coachForm2">
+      <label for="h_sleep">Sleep (hours)</label>
+      <input id="h_sleep" name="sleep" type="number" min="0" max="24"
+             step="0.1" required>
+
+      <label for="h_water">Water (glasses)</label>
+      <input id="h_water" name="water" type="number" min="0" required>
+
+      <label for="h_steps">Steps</label>
+      <input id="h_steps" name="steps" type="number" min="0" required>
+
+      <button type="submit">Log session</button>
+    </form>
+
+    <h2>Session history</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Time</th>
+          <th scope="col">Sleep</th>
+          <th scope="col">Water</th>
+          <th scope="col">Steps</th>
+          <th scope="col">Outcome</th>
+          <th scope="col">Confidence</th>
+        </tr>
+      </thead>
+      <tbody id="historyTable">
+        <!-- JavaScript adds rows here -->
+      </tbody>
+    </table>
+  </main>
+
+  <script>
+    // Session store (lives in memory for this page session)
+    const sessionLog = [];
+
+    const logEntry = (sleep, water, steps, hitGoal, confidence, score) => {
+      const entry = {
+        id: sessionLog.length + 1,
+        time: new Date().toLocaleTimeString(),
+        sleep,
+        water,
+        steps,
+        hitGoal,
+        confidence,
+        score
+      };
+
+      sessionLog.push(entry);
+      return entry;
+    };
+
+    const renderHistory = () => {
+      const tableEl = document.querySelector("#historyTable");
+
+      if (!sessionLog.length) {
+        tableEl.innerHTML = `
+          <tr>
+            <td colspan="6" style="color: var(--muted, #777); text-align: center; padding: 1rem;">
+              No entries yet.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tableEl.innerHTML = sessionLog.map(entry => {
+        const outcomeColor = entry.hitGoal ? "#4ecca3" : "#f5a623";
+        const outcome = entry.hitGoal ? "HIT" : "MISS";
+
+        return `
+          <tr>
+            <td style="color: #8b949e; font-size: 0.8rem;">${entry.time}</td>
+            <td>${entry.sleep}h</td>
+            <td>${entry.water} glasses</td>
+            <td>${entry.steps.toLocaleString()}</td>
+            <td style="color: ${outcomeColor}; font-weight: 700;">${outcome}</td>
+            <td style="color: #a0a0b0;">${(entry.confidence * 100).toFixed(0)}%</td>
+          </tr>
+        `;
+      }).join("");
+    };
+
+    const predictGoal = (sleep, water, steps) => {
+      const sleepScore = Math.min(sleep / 8, 1) * 35;
+      const waterScore = Math.min(water / 10, 1) * 25;
+      const stepsScore = Math.min(steps / 12000, 1) * 40;
+      const total = sleepScore + waterScore + stepsScore;
+
+      return {
+        hitGoal: total >= 60,
+        confidence: Math.min(0.5 + Math.abs(total - 60) * 0.012, 0.95),
+        score: Math.round(total)
+      };
+    };
+
+    const form = document.querySelector("#coachForm2");
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+
+      const sleep = parseFloat(document.querySelector("#h_sleep").value);
+      const water = parseInt(document.querySelector("#h_water").value, 10);
+      const steps = parseInt(document.querySelector("#h_steps").value, 10);
+
+      if ([sleep, water, steps].some(Number.isNaN)) return;
+
+      const result = predictGoal(sleep, water, steps);
+      logEntry(sleep, water, steps, result.hitGoal, result.confidence, result.score);
+
+      renderHistory();
+      form.reset();
+    });
+
+    renderHistory();
+  </script>
+</body>
+</html>
